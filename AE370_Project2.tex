@@ -1,0 +1,527 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=0.85in,headheight=14pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,bm,mathtools,booktabs,tabularx,array}
+\usepackage{microtype,titlesec,fancyhdr,hyperref,enumitem,caption,float,needspace,xcolor,graphicx}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue!45!black}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parindent}{1.5em}
+\setlength{\parskip}{0.10em}
+\setlength{\intextsep}{7pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlist[itemize]{leftmargin=2em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=2em,itemsep=2pt,topsep=3pt}
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\titleformat{\section}[block]{\normalfont\large\bfseries\centering}{\thesection.}{0.55em}{}
+\titleformat{\subsection}[block]{\normalfont\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.05em}{0.75em}
+\titlespacing*{\subsection}{0pt}{0.85em}{0.18em}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\footnotesize AE 370 --- Aerospace Numerical Methods}
+\rhead{\footnotesize Fall 2026 \textbar\ Project 2}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\newcommand{\vect}[1]{\boldsymbol{#1}}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\input{figures/summary.tex}
+\input{figures/modal_summary.tex}
+\makeatletter\newcommand{\tabinput}[1]{\@@input #1 }\makeatother
+\begin{document}
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+\centering
+\vspace*{1.0in}
+{\Large\bfseries AE 370 --- Aerospace Numerical Methods\par}
+\vspace{0.25in}
+{\large Group Project 2: Initial Boundary Value Problems\par}
+\vspace{0.68in}
+\rule{0.88\textwidth}{0.6pt}\par\vspace{0.25in}
+{\Huge\bfseries Transient Euler--Bernoulli\\[5pt] Bending of a Piper J-3\\[5pt] Cub Wing\par}
+\vspace{0.25in}\rule{0.88\textwidth}{0.6pt}\par
+\vspace{0.45in}
+{\large University of Illinois Urbana--Champaign\par}
+{\large Fall 2026\par}
+\vfill
+{\large\bfseries Group Members\par}\vspace{0.15in}
+\rule{3.9in}{0.4pt}\\[14pt]
+\rule{3.9in}{0.4pt}\\[14pt]
+\rule{3.9in}{0.4pt}\\[14pt]
+\rule{3.9in}{0.4pt}\\[20pt]
+Submission date: \rule{2in}{0.4pt}
+\vfill
+\end{titlepage}
+\pagenumbering{arabic}
+\hypersetup{pageanchor=true}
+\section*{Nomenclature}
+\begin{center}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{@{}lXl@{}}
+\toprule
+Symbol & Description & Units\\
+\midrule
+$L$ & Half-wingspan (beam length) & m\\
+$c$ & Wing chord length & m\\
+$x$ & Spanwise coordinate, measured from root & m\\
+$t$ & Time & s\\
+$w(x,t)$ & Vertical deflection (positive upward) & m\\
+$v(x,t)$ & Vertical structural velocity & m/s\\
+$V(t)$ & Prescribed freestream speed & m/s\\
+$V_f$ & Final freestream speed & m/s\\
+$a$ & Prescribed freestream acceleration & m/s$^2$\\
+$t_r$ & Duration of velocity ramp & s\\
+$q(t)$ & Distributed aerodynamic lift per unit span & N/m\\
+$\rho_a$ & Air density & kg/m$^3$\\
+$\rho_s$ & Assumed structural material density & kg/m$^3$\\
+$C_l$ & Constant lift coefficient & --\\
+$A_i$ & Material cross-sectional area & m$^2$\\
+$E_i$ & Young's modulus & Pa\\
+$I_{yy,i},I_{zz,i},I_{yz,i}$ & Centroidal area moments and product of inertia & m$^4$\\
+$y^*,z^*$ & Modulus-weighted elastic centroid & m\\
+$D=EI_{\mathrm{eff}}$ & Effective vertical bending rigidity & N m$^2$\\
+$\mu$ & Structural mass per unit length & kg/m\\
+$N$ & Number of spatial intervals & --\\
+$h=\Delta x$ & Uniform spatial grid spacing & m\\
+$k=\Delta t$ & Uniform time step & s\\
+$\vect u,\vect v$ & Discrete displacement and velocity vectors & m, m/s\\
+$B$ & Discrete bending-acceleration matrix & s$^{-2}$\\
+$\omega_1,f_1,T_1$ & First angular frequency, frequency, period & rad/s, Hz, s\\
+$w_s$ & Final static tip deflection & m\\
+DAF & Dynamic amplification factor & --\\
+\bottomrule
+\end{tabularx}
+\end{center}
+\newpage
+
+\section{The Premise}
+\subsection{Motivation and research question}
+A wing bends under aerodynamic lift, but a static calculation neglects the acceleration of the structure. Rapid changes in airflow can produce transient bending and oscillations not captured by static equilibrium. This study models a Piper J-3 Cub-inspired half-wing as a uniform cantilever beam carrying aerodynamic lift. The section consists of an aluminum airfoil skin and spar; torsional and pitching loads are excluded so that the transient vertical bending response can be isolated.
+
+The research question is: \emph{How does the duration of a prescribed freestream velocity ramp affect the maximum dynamic tip deflection of the wing, relative to the static Euler--Bernoulli prediction at the same final speed?} Six representative ramps and a finer sweep of ramp durations reach 39.1 m/s, followed by one second of constant-speed loading. The parameter varied is the ramp duration and thus acceleration, not the final lift.
+
+\subsection{Physical assumptions and wing parameters}
+The wing is an idealized, unstrutted cantilever with a uniform cross section. The aluminum skin and spar are perfectly bonded, linear elastic, and isotropic. Plane sections remain plane; rotations and deflections are small; transverse shear deformation, torsion, gravity, damping, and aerodynamic feedback are neglected. Only incremental lift-induced vertical response is modeled. The scalar rigidity approximates unsymmetric bending without dynamic coupling to chordwise displacement. Lift is uniform along the span with constant lift coefficient and air density. The prescribed $C_l=1.6$ represents a fixed loading condition; no airfoil polar is computed. Rapid velocity ramps are prescribed mathematical load cases, not realistic whole-aircraft maneuvers.
+
+\begin{table}[H]
+\centering\small
+\caption{Geometric, material, and aerodynamic inputs for the idealized wing. Values are prescribed model parameters, not certification or as-built aircraft data.}
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Parameter & Value & Units\\
+\midrule
+Half-wingspan $L$ & 5.3721 & m\\
+Chord $c$ & 1.6002 & m\\
+Planform area $Lc$ & 8.596 & m$^2$\\
+Airfoil & USA-35B & --\\
+Skin / spar thickness & 0.006 / 0.006 & m\\
+Skin / spar alloy & Al 3003-H14 / Al 6061-T4 & --\\
+Skin / spar modulus & 70 / 68 & GPa\\
+Nominal aluminum density $\rho_s$ & 2700 & kg/m$^3$\\
+Air density $\rho_a$ & 1.225 & kg/m$^3$\\
+Lift coefficient $C_l$ & 1.6 & --\\
+Final speed $V_f$ & 39.1 & m/s\\
+\bottomrule
+\end{tabular}
+\end{table}
+The skin and spar are represented by their cross-sectional areas, centroid coordinates, and area moments in Table 2. The axes $y,z$ are chordwise and vertical, respectively. These inputs define the composite cross section without requiring access to a CAD model. The modulus-weighted elastic centroid is
+\begin{equation}
+ y^*=\frac{\sum_i E_iA_i y_i}{\sum_i E_iA_i},\qquad
+ z^*=\frac{\sum_i E_iA_i z_i}{\sum_i E_iA_i}.
+\end{equation}
+The bending quantities are shifted using the parallel-axis theorem:
+\begin{align}
+ D_{yy}&=\sum_i E_i[I_{yy,i}+A_i(z_i-z^*)^2],\\
+ D_{zz}&=\sum_i E_i[I_{zz,i}+A_i(y_i-y^*)^2],\\
+ D_{yz}&=\sum_i E_i[I_{yz,i}+A_i(y_i-y^*)(z_i-z^*)].
+\end{align}
+Eliminating chordwise curvature assuming zero chordwise bending moment gives the effective vertical flexural rigidity $D=D_{yy}-D_{yz}^2/D_{zz}$. Structural inertia is introduced using $\mu=\rho_s\sum_i A_i$.
+\begin{table}[H]
+\centering\small
+\caption{Cross-sectional inputs used for stiffness and mass. Moments are resolved about each component's centroidal axes.}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Quantity & Skin & Spar\\
+\midrule
+$A_i$ (m$^2$) & 0.019603185 & 0.0011146993\\
+$y_i$ (m) & 0.7895697 & 0.4830600\\
+$z_i$ (m) & 0.0226504 & 0.0511264\\
+$I_{yy,i}$ (m$^4$) & $1.116060\times10^{-4}$ & $3.206192\times10^{-6}$\\
+$I_{zz,i}$ (m$^4$) & $4.433929\times10^{-3}$ & $3.344098\times10^{-9}$\\
+$I_{yz,i}$ (m$^4$) & $-1.7591\times10^{-4}$ & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+Using the unrounded principal moments and axes in the code gives $D=7.56062\times10^6$ N m$^2$ and $\mu=55.9383$ kg/m.
+
+\subsection{Governing initial boundary value problem}
+For static bending, Lecture 19 \cite{lec19} gives $(EI w_{xx})_{xx}=q$. With constant rigidity and transverse force balance including inertia,
+\begin{equation}
+ \boxed{\mu w_{tt}(x,t)+D w_{xxxx}(x,t)=q(t)},\qquad 0<x<L,\quad t>0.
+ \label{eq:pde}
+\end{equation}
+The clamped root has zero displacement and slope; the free tip has zero moment and shear:
+\begin{align}
+ w(0,t)=0,\qquad &w_x(0,t)=0,\\
+ w_{xx}(L,t)=0,\qquad &w_{xxx}(L,t)=0.
+\end{align}
+The initial wing is at rest and undeflected:
+\begin{equation}
+ w(x,0)=0,\qquad w_t(x,0)=0.
+\end{equation}
+The uniformly distributed lift is the lift expression divided by the half-span:
+\begin{equation}
+ V(t)=V_f\min\{t/t_r,1\},\qquad
+ q(t)=\tfrac12\rho_a c C_l V(t)^2.
+ \label{eq:load}
+\end{equation}
+Velocity increases linearly and lift quadratically until $t_r$, after which $q=q_f=2397.47$ N/m (total lift $12.879$ kN). The acceleration is $a=V_f/t_r$ for $t_r\in\{0.025,0.05,0.15,0.25,0.50,1.00\}$ s. Each run ends at $t_r+1$ s.
+
+Spatial boundary conditions and temporal initial conditions are both necessary in Eq.~\eqref{eq:pde}. A set of instantaneous static BVPs would omit inertia and cannot predict vibration or overshoot. Although this ideal linear beam admits modal-series representations, its forced transient displacement field and peak response over multiple loading histories are conveniently evaluated with numerical spatial discretization and time marching. Exact static and free-vibration cases and a truncated continuum forced-response expansion serve as independent checks rather than as the production solver.
+
+\newpage
+\section{The Method}
+\subsection*{(i) Justification of the numerical method}
+The finite difference method (FDM) of Lectures 14--15 \cite{lec14,lec15} is selected for this constant-coefficient, one-dimensional beam because a uniform grid directly resolves the desired spatial deformation and admits a simple five-point stencil. The fourth derivative increases the bandwidth relative to the heat equation, but the matrix is still sparse. Cubic Hermite finite elements from Lecture 19 \cite{lec19} are also appropriate: they naturally enforce continuity of displacement and slope, accommodate varying rigidity and complex geometry, and handle the free-end natural conditions well. They would require displacement and rotation degrees of freedom, assembly of stiffness and consistent mass matrices, and quadrature. Here there is no geometric variation to justify that extra machinery; a second-order FDM is sufficient, provided the boundary closure is verified. The selected FDM has one displacement unknown per unconstrained grid node and a fixed-bandwidth matrix.
+
+For time, the undamped beam has oscillatory modes with purely imaginary eigenvalues. Forward Euler amplifies them at every step; backward Euler instead damps them and is first order. BDF2 (Lecture 21 \cite{lec21}) is second order but dissipates oscillations, especially at high frequencies. Since peak bending and residual vibration are the quantities of interest, implicit trapezoid is chosen to preserve modal amplitude in the unforced system and retain second-order accuracy. Implicitness avoids an explicit stability step restriction proportional to $h^2$ in this beam problem. The trade-off is phase error and the absence of numerical damping: unresolved high-frequency modes excited at the load-gradient kink at $t_r$ may persist. We align each kink with a time node and check the full forced response against independently computed continuum modes, as well as refining space and time. This tests the actual consequence of preserved high modes rather than assuming they are negligible.
+
+\subsection*{(ii) Mathematical derivation, error and stability}
+\subsubsection*{Space discretization and boundary closure}
+We use the method of lines from Lecture 20 \cite{lec20}: first discretize space, keeping time continuous, then solve the resulting IVP. With $x_j=jh$, $h=L/N$ and $u_j(t)\approx w(x_j,t)$, the centered fourth-derivative stencil is
+\begin{equation}
+ \delta_h^4 u_j=\frac{u_{j-2}-4u_{j-1}+6u_j-4u_{j+1}+u_{j+2}}{h^4}.
+ \label{eq:stencil}
+\end{equation}
+Expanding $w(x_j+mh)$ about $x_j$ for $m=-2,-1,0,1,2$, the stencil-weighted zeroth through third moments vanish, the fourth moment is $24$, the fifth moment vanishes, and the sixth moment is $120$. Hence
+\begin{equation}
+ \delta_h^4 w(x_j)=w_{xxxx}(x_j)+\frac{h^2}{6}w_{xxxxxx}(x_j)+O(h^4).
+\end{equation}
+This is a second-order interior approximation for smooth $w$, in the Taylor-series and truncation-error framework of Lectures 14--15 \cite{lec14,lec15}.
+
+At the root, eliminate $u_0$ and the ghost $u_{-1}$ using the clamped conditions. At the free tip, use centered differences for zero moment and zero shear:
+\begin{align}
+ u_0=0,\quad \frac{u_1-u_{-1}}{2h}=0
+ &\quad\Rightarrow\quad u_{-1}=u_1,\\
+ \frac{u_{N-1}-2u_N+u_{N+1}}{h^2}=0
+ &\quad\Rightarrow\quad u_{N+1}=2u_N-u_{N-1},\\
+ \frac{u_{N+2}-2u_{N+1}+2u_{N-1}-u_{N-2}}{2h^3}=0
+ &\quad\Rightarrow\quad u_{N+2}=4u_N-4u_{N-1}+u_{N-2}.
+\end{align}
+Substitution in Eq.~\eqref{eq:stencil} leaves $N$ unknowns $\vect u=[u_1,\ldots,u_N]^T$. The dimensionless stencil matrix $K$ has the rows below (zero terms omitted).
+\begin{equation}
+\begin{array}{c|l}
+j& (K\vect u)_j\\ \hline
+1&7u_1-4u_2+u_3\\
+2&-4u_1+6u_2-4u_3+u_4\\
+3\le j\le N-2 &u_{j-2}-4u_{j-1}+6u_j-4u_{j+1}+u_{j+2}\\
+N-1&u_{N-3}-4u_{N-2}+5u_{N-1}-2u_N\\
+N&2u_{N-2}-4u_{N-1}+2u_N
+\end{array}
+\label{eq:rows}
+\end{equation}
+Define $B=DK/(\mu h^4)$, for $N\ge4$. Substitution into Eq.~\eqref{eq:pde} leads to
+\begin{equation}
+ \ddot{\vect u}=-B\vect u+g(t)\vect 1,\qquad g(t)=q(t)/\mu.
+\end{equation}
+The boundary equations are centered, but dividing ghost errors by $h^4$ means that the boundary-adjacent PDE rows need a separate consistency argument. This is developed below after establishing stability.
+
+\subsubsection*{Time discretization}
+Introduce $\vect v=\dot{\vect u}$ and the $2N$-component state $\vect y=[\vect u^T,\vect v^T]^T$:
+\begin{equation}
+ \dot{\vect y}=A\vect y+\vect b(t),\quad
+ A=\begin{bmatrix}0&I\\-B&0\end{bmatrix},\quad
+ \vect b=\begin{bmatrix}0\\g(t)\vect 1\end{bmatrix}.
+ \label{eq:mol}
+\end{equation}
+The implicit trapezoidal method averages the right-hand side at $t_n$ and $t_{n+1}=t_n+k$ (Lecture 21 \cite{lec21}):
+\begin{equation}
+ (I-kA/2)\vect y^{n+1}=(I+kA/2)\vect y^n+
+ \frac{k}{2}[\vect b(t_n)+\vect b(t_{n+1})].
+\end{equation}
+Eliminating $\vect v^{n+1}$ via the displacement equation yields the equivalent $N$-dimensional solve:
+\begin{align}
+ (I+\tfrac{k^2}{4}B)\vect u^{n+1}
+ &=(I-\tfrac{k^2}{4}B)\vect u^n+k\vect v^n
+ +\tfrac{k^2}{4}(g_n+g_{n+1})\vect 1,\label{eq:step}\\
+ \vect v^{n+1}&=\frac{2}{k}(\vect u^{n+1}-\vect u^n)-\vect v^n.
+\end{align}
+For fixed $h$, inserting the exact semi-discrete state in the trapezoidal update gives one-step defect $-k^3\vect y'''(t_n)/12+O(k^4)$, hence second-order global temporal accuracy for smooth solutions. The lift derivative changes at $t_r$; all chosen steps align this breakpoint with a grid time, so the smooth-interval analysis applies separately.
+
+\subsubsection*{Stability and computational cost}
+The ghost-row matrix is nonsymmetric. Let $W=\operatorname{diag}(1,\ldots,1,1/2)$. Define the dimensionless second-difference operator $C$ by
+\[
+(C\vect u)_0=2u_1,\qquad (C\vect u)_j=u_{j-1}-2u_j+u_{j+1},\quad 1\le j<N
+\]
+with $u_0=0$. Direct multiplication gives
+\begin{equation}
+ WK=C^T\operatorname{diag}(1/2,1,\ldots,1)C.
+\end{equation}
+The right side is positive definite: if all differences vanish, $u_1=0$ and recursively all $u_j=0$. Thus $K$ is similar to a symmetric positive definite matrix and $B$ has positive eigenvalues $\lambda_j$. The eigenvalues of $A$ are $\pm i\sqrt{\lambda_j}$. Applied to $y'=\lambda y$, trapezoid has amplification factor
+\begin{equation}
+ R(z)=\frac{1+z/2}{1-z/2},\qquad z=k\lambda.
+\end{equation}
+On the imaginary axis $|R(i\theta)|=1$. This is stable without artificial damping of the homogeneous beam modes. Forward Euler has $|1+i\theta|>1$ for $\theta\ne0$. Trapezoid still has phase error: for a mode of frequency $\omega$, the numerical frequency is $2\arctan(k\omega/2)/k$. The highest frequencies scale as $h^{-2}$, so stability alone does not ensure accuracy.
+
+The fixed-bandwidth matrix in Eq.~\eqref{eq:step} is factored once per simulation. Sparse matrix-vector products and triangular solves cost $O(N)$ per step for fixed bandwidth, so marching costs $O(Nt_f/k)$. Storing the full displacement history uses $O(Nt_f/k)$ memory. At fixed spatial grid the trapezoidal one-step defect and stability give $O(k^2)$ global temporal error, following the consistency-plus-stability argument in Lecture 21. The spatial analysis requires additional care at the two ends, as follows.
+
+\subsubsection*{Boundary-row truncation error and global spatial convergence}
+Let $\overline{\vect w}$ be the vector of exact nodal deflections and define the unscaled spatial residual by
+\[
+ r_j=(K\overline{\vect w})_j/h^4-w_{xxxx}(x_j).
+\]
+Taylor expansion about the root gives $w(h)-w(-h)=h^3w_{xxx}(0)/3+O(h^5)$ since $w_x(0)=0$. The clamped ghost substitution therefore contributes $r_1=w_{xxx}(0)/(3h)+O(h)$.
+At the free end the approximation $2w(L)-w(L-h)$ to $w(L+h)$ differs by $-h^4w_{xxxx}(L)/12+O(h^6)$, since $w_{xx}(L)=0$. The last row is expanded directly about $L$, using $w_{xx}(L)=w_{xxx}(L)=0$. Thus
+\begin{align}
+ r_1 &= \tfrac{1}{3h}w_{xxx}(0)+O(h),\\
+ r_{N-1} &= -\tfrac{1}{12}w_{xxxx}(L)+O(h^2),\\
+ r_N &= \tfrac{1}{6}w_{xxxx}(L)-\tfrac{h}{2}w_{xxxxx}(L)+O(h^2).
+ \label{eq:boundaryerrors}
+\end{align}
+Remaining rows have $O(h^2)$ residual. These estimates show why simply asserting pointwise second-order truncation error everywhere would be incorrect. The free-end pair, however, satisfies $r_{N-1}+r_N/2=O(h)$, a cancellation in the weighted system.
+
+To connect consistency with stability (Lecture 15), consider the defect after inversion of the discrete stiffness. From the factorization above, write $W_c=\operatorname{diag}(1/2,1,\ldots,1)$ and $G=C^{-1}$. Solving the second-difference recurrence yields
+\begin{equation}
+ (G\vect c)_j=\frac{j}{2}c_0+\sum_{i=1}^{j-1}(j-i)c_i.
+\end{equation}
+Hence $K^{-1}=SW$ with $S=GW_c^{-1}G^T$. Each $S_{j\ell}=O(N^3)$, its first column is $O(N)$, and $S_{j,N}-S_{j,N-1}=O(N^2)$ (subtract the two adjacent rows of $G$, whose differences are bounded). The spatial correction $\vect d=h^4K^{-1}\vect r$ consequently obeys
+\begin{equation}
+ \begin{split}
+ \norm{\vect d}_\infty
+ &\le O(h^4N^4h^2)+O(h^4Nh^{-1})\\
+ &\quad+O(h^4N^2)+O(h^4N^3h)
+ =O(h^2).
+ \end{split}
+\end{equation}
+The first two terms bound interior and clamped-root residuals. The last two use the weighted cancellation: $S_{j,N-1}r_{N-1}+S_{j,N}r_N/2$ equals a column difference times $r_{N-1}$ plus $S_{j,N}(r_{N-1}+r_N/2)$. Since $N=L/h$, all contributions are second order.
+
+Define the corrected samples $\vect p=\overline{\vect w}-\vect d$. Then $B\vect p=(D/\mu)\overline{w_{xxxx}}$ and $\ddot{\vect p}+B\vect p=g\vect 1-\ddot{\vect d}$. For the semi-discrete solution $\vect u$, the error $\vect e=\vect u-\vect p$ satisfies $\ddot{\vect e}+B\vect e=\ddot{\vect d}$ with initial errors $\vect d(0),\dot{\vect d}(0)$. The symmetric similarity transform $W^{1/2}BW^{-1/2}$ gives bounded cosine and sine propagators in the norm $\norm{\vect z}_{hW}=(h\vect z^TW\vect z)^{1/2}$. Its smallest eigenvalue is bounded away from zero uniformly in $h$: $\norm{K^{-1}}_\infty=O(N^4)$ implies $\norm{B^{-1}}_\infty=O(1)$. For a sufficiently smooth, compatible exact solution, the same residual estimates apply to $\dot{\vect d}$ and $\ddot{\vect d}$. Thus the initial errors and Duhamel forcing integral are $O(h^2)$ over any fixed time interval; adding back $\vect d$ proves second-order spatial convergence in the grid norm. This proof is for smooth solutions, not a claim of uniform high-mode accuracy under arbitrary nonsmooth forcing. With a fixed mesh, temporal convergence is second order; for resolved smooth cases the expected total error is $O(h^2)+O(k^2)$. The actual piecewise-smooth ramp is verified separately in Section III.
+
+\subsection*{(iii) Algorithmic summary}
+\begin{enumerate}
+\item Choose $N,k,t_r$; build $K$ using the interior stencil and boundary rows.
+\item Form $B$, factor $I+k^2B/4$, and initialize displacement and velocity.
+\item Compute $q(t_n)$ and $q(t_{n+1})$ from Eq.~\eqref{eq:load}.
+\item Solve Eq.~\eqref{eq:step}, update velocity, and store displacement.
+\item Repeat to $t_r+1$; compute peak displacement, DAF, and oscillation measures.
+\end{enumerate}
+No external time integrator is called. SciPy provides linear algebra and peak detection.
+
+\Needspace{8\baselineskip}
+\section{Correct Implementation}
+\subsection*{(i) Error studies and independent correctness checks}
+\subsubsection*{Exact continuum free-vibration benchmark}
+An independent solution of the unloaded cantilever IBVP follows from separation of variables. Writing $w(x,t)=\phi(x)T(t)$ in Eq.~\eqref{eq:pde} with $q=0$ yields $\phi''''=\beta^4\phi$ and $T''+\omega^2T=0$, with $\omega=\beta^2\sqrt{D/\mu}$. Enforcing all four boundary conditions gives
+\begin{align}
+ \cosh(\beta L)\cos(\beta L)&=-1,\\
+ \phi(x)&=\cosh(\beta x)-\cos(\beta x)
+ -\frac{\cosh(\beta L)+\cos(\beta L)}{\sinh(\beta L)+\sin(\beta L)}
+ [\sinh(\beta x)-\sin(\beta x)].
+\end{align}
+The smallest positive root is $\beta_1L\approx1.875104$. For the verification test only, choose $w(x,0)=0.033\phi(x)/\phi(L)$ and $w_t(x,0)=0$. The exact solution is
+\begin{equation}
+ w_{\mathrm{exact}}(x,t)=0.033\frac{\phi(x)}{\phi(L)}\cos(\omega_1t).
+\end{equation}
+The analytical first frequency is $f_1=\omega_1/(2\pi)=\FirstFreq$ Hz, or $T_1=\FirstPeriod$ s. This checks the dynamic PDE and all four BCs independently of the numerical equations.
+
+\subsubsection*{Spatial and temporal convergence}
+Following Lecture 14, error is measured in the grid norm
+\begin{equation}
+ E_h=\norm{\vect u(t_f)-\overline{w}_{\mathrm{exact}}(t_f)}_h
+ =\sqrt{h\sum_{j=1}^{N}[u_j(t_f)-w_{\mathrm{exact}}(x_j,t_f)]^2}.
+\end{equation}
+The observed order on halving the spacing or time step is $p=\log_2(E_{\rm coarse}/E_{\rm fine})$. The spatial test fixes $k=10^{-5}$ s and evaluates at $t_f=0.1$ s to minimize temporal error. The temporal test fixes $N=100$, initializes the first eigenmode of $B$ with 33 mm tip displacement, and compares to its exact semi-discrete cosine evolution at $t_f=0.1$ s. This isolates temporal error without a continuum spatial-error floor, while the first test independently verifies the spatial equations.
+
+\begin{table}[H]
+\centering\small
+\caption{Spatial convergence against the continuum mode; static-tip error of the same spatial operator is included.}
+\label{tab:space}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$N$ & $h$ (m) & Error (m$^{3/2}$) & Order & $f_{1,h}$ (Hz) & Static error (\%)\\
+\midrule
+\tabinput{figures/space_rows.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{table}[H]
+\centering\small
+\caption{Temporal convergence at $N=100$ against the exact semi-discrete mode.}
+\begin{tabular}{@{}rrr@{}}
+\toprule
+$k$ (s) & Error (m$^{3/2}$) & Order\\
+\midrule
+\tabinput{figures/time_rows.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[H]
+\centering\includegraphics[width=0.83\textwidth]{figures/convergence.pdf}
+\caption{Independent spatial and temporal refinement; dashed slope-two guides are not fitted to the data.}
+\end{figure}
+The finest-pair spatial and temporal orders are 2.008 and 2.000, respectively. The discrete eigenfrequency also approaches the analytical frequency. The continuum benchmark independently verifies the governing dynamics.
+
+\subsubsection*{Static check using Castigliano's theorem}
+For constant $q_f$, introduce a dummy vertical tip force $P$. Neglecting shear deformation, the bending strain energy is
+\begin{equation}
+ U(P)=\int_0^L\frac{[q_f(L-x)^2/2+P(L-x)]^2}{2D}\,dx.
+\end{equation}
+Differentiation with respect to $P$ and evaluation at zero gives
+\begin{equation}
+ w_s=\left.\frac{\partial U}{\partial P}\right|_{P=0}
+ =\frac{q_f}{2D}\int_0^L(L-x)^3\,dx
+ =\boxed{\frac{q_fL^4}{8D}}=\StaticTip\ \text{mm}.
+\end{equation}
+The full static profile is $w_s(x)=q_f x^2(6L^2-4Lx+x^2)/(24D)$ from integrating the static moment-curvature equation. Solving $B\vect u_s=(q_f/\mu)\vect 1$ independently checks numerical equilibrium. Table~\ref{tab:space}'s static-tip error falls by approximately four under mesh doubling. For the slowest ramp at $t_r=1$ s, the instantaneous tip is \SlowTip\ mm and the relative grid-norm error of the entire field versus the final static solution is \SlowError\%. This is a near-static comparison at a specified instant, not a claim of convergence as $t\to\infty$. The undamped beam oscillates around equilibrium after loading becomes constant.
+
+\subsubsection*{Independent forced-response modal benchmark}
+The free-mode test verifies the differential operator and the static check verifies equilibrium, but neither verifies the full ramp forcing. A continuum modal expansion provides an independent reference for the actual IBVP with zero initial displacement and velocity. For each positive root $\beta_m L$ of $\cosh(\beta_mL)\cos(\beta_mL)=-1$, use the cantilever eigenfunction in the free-vibration benchmark with $\beta=\beta_m$. Let $w_M(x,t)=\sum_{m=1}^M\phi_m(x)\eta_m(t)$. Orthogonality of the continuum eigenfunctions gives
+\begin{equation}
+ \ddot\eta_m+\omega_m^2\eta_m=b_m\min(t/t_r,1)^2,\qquad
+ b_m=\frac{q_f}{\mu}\frac{\int_0^L\phi_m(x)\,dx}{\int_0^L\phi_m(x)^2\,dx}.
+\end{equation}
+For $0\le t\le t_r$, the zero-initial-condition solution is
+\begin{equation}
+ \eta_m(t)=\frac{b_m}{t_r^2}\left[\frac{t^2}{\omega_m^2}
+         -\frac{2[1-\cos(\omega_mt)]}{\omega_m^4}\right].
+\end{equation}
+For $t>t_r$, the forcing is constant, so matching displacement and velocity at the breakpoint yields
+\begin{equation}
+ \eta_m(t)=\frac{b_m}{\omega_m^2}
+ +\left(\eta_m(t_r)-\frac{b_m}{\omega_m^2}\right)\cos[\omega_m(t-t_r)]
+ +\frac{\dot\eta_m(t_r)}{\omega_m}\sin[\omega_m(t-t_r)].
+\end{equation}
+Here $\dot\eta_m(t_r)=\frac{b_m}{t_r^2}(2t_r/\omega_m^2-2\sin(\omega_mt_r)/\omega_m^3)$. Modal projections are evaluated with Gauss--Legendre quadrature and mode shapes evaluated with stable exponential expressions; no finite-difference operator or time integrator enters this reference. Compare 32 and 64 modes to check series truncation, using 64 as the reference on the production grid. Define
+\begin{align}
+ E_{\rm tip}&=100\max_n|u_N^n-w_{64}(L,t_n)|/w_s,\\
+ E_{\rm field}&=\frac{100}{w_s}\max_n
+ \sqrt{\frac{1}{N}\sum_{j=1}^{N}(u_j^n-w_{64}(x_j,t_n))^2}.
+\end{align}
+The peak error is the relative difference of the maximum sampled tip displacements; the truncation metric is the maximum tip difference between 32 and 64 modes divided by $w_s$, in percent.
+
+\begin{table}[H]
+\centering\small
+\caption{Forced response compared with independent continuum modal series. All error metrics are percentages.}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$t_r$ (s) & $E_{\rm tip}$ & $E_{\rm field}$ & Peak error & 32 vs.\ 64 modes\\
+\midrule
+\tabinput{figures/modal_rows.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[H]
+\centering\includegraphics[width=0.96\textwidth]{figures/modal_verification.pdf}
+\caption{Fastest ramp: finite-difference and 64-mode tip histories (left), with signed displacement error (right). The fastest ramp is the most demanding case.}
+\end{figure}
+Across six cases, the largest time-history tip error is \ModalTipError\% of static deflection, field RMS error is at most \ModalFieldError\%, and peak error is at most \ModalPeakError\%. The change from 32 to 64 modes is only $1.52\times10^{-7}$\% of static tip deflection; this empirical truncation check is negligible relative to the numerical errors. Agreement of complete time histories and peaks supports correct space/time discretization under the actual forcing, including the kink. The growing signed error is consistent with small phase differences accumulating across undamped oscillations; it does not imply unstable amplitude growth.
+
+\subsection*{(ii) Evaluation and selection of simulation parameters}
+All six cases were run on three jointly refined grids. The metric is the maximum relative change of sampled peak tip displacement across all six cases, using the finer case as reference.
+\begin{table}[H]
+\centering\small
+\caption{Joint space/time sensitivity of maximum tip displacement.}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$N$ coarse & $k$ coarse (s) & $N$ fine & $k$ fine (s) & Max. change (\%)\\
+\midrule
+\tabinput{figures/mesh_rows.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+We choose $N=100$ ($h=0.053721$ m) and $k=0.00025$ s. Refinement to $N=200$, $k=0.000125$ s changes the peak by at most \FineChange\%, below the 1\% tolerance. Each ramp transition is a grid time, and the first mode has more than 560 steps per period.
+
+\Needspace{8\baselineskip}
+\section{Results and Discussion}
+\subsection{Baseline transient bending}
+The baseline ramp has $t_r=0.25$ s. Figure~\ref{fig:baseline} shows that a linear speed ramp produces quadratic lift and a time-dependent wingtip response. The dynamic solution does not simply follow the instantaneous static load-deflection curve; once speed is constant, it oscillates about $w_s$.
+\begin{figure}[H]
+\centering\includegraphics[width=\textwidth]{figures/baseline.pdf}
+\caption{Baseline prescribed loading and tip displacement. The dotted line marks the end of the ramp.}
+\label{fig:baseline}
+\end{figure}
+The baseline maximum displacement is \BasePeak\ mm (DAF $=\BaseDAF$), about 20\% greater than the final static prediction. Figure~\ref{fig:shapes} shows spatial bending profiles; the root remains fixed while the free tip has the largest visible displacement.
+\begin{figure}[H]
+\centering\includegraphics[width=0.9\textwidth]{figures/shapes.pdf}
+\caption{Spanwise bending at selected ramp times and sampled peak. Dashed: final static profile.}
+\label{fig:shapes}
+\end{figure}
+
+\subsection{Effect of loading rate}
+Define the dynamic amplification factor and percentage overshoot as
+\begin{equation}
+ \mathrm{DAF}=\frac{\max_{0\le t\le t_r+1}w(L,t)}{w_s},
+ \qquad \%\text{ overshoot}=100(\mathrm{DAF}-1).
+\end{equation}
+The post-ramp half-range is half the peak-to-peak tip displacement over the one-second hold. Peaks and peak times are sampled on the grid, not interpolated.
+\begin{table}[H]
+\centering\small
+\caption{Effect of ramp duration on peak response and post-ramp oscillation.}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+$t_r$ (s) & $a$ (m/s$^2$) & Peak (mm) & $t_{\rm peak}$ (s) & DAF & Overshoot (\%) & Half-range (mm)\\
+\midrule
+\tabinput{figures/case_rows.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{figure}[H]
+\centering\includegraphics[width=0.94\textwidth]{figures/comparison.pdf}
+\caption{Tip histories for all ramps (left) and DAF versus ramp duration normalized by the analytical first-mode period (right).}
+\end{figure}
+The shortest ramp, 0.025 s ($t_r/T_1\approx0.18$), produces \FastPeak\ mm and DAF $=\FastDAF$, nearly twice the static displacement. Slower loading gives the wing more time to follow the changing equilibrium; amplification and residual oscillation decrease across the six sampled cases. The 0.50 s ramp gives 9.27\% overshoot, whereas the 1.00 s ramp ($t_r/T_1\approx7.13$) has DAF $=\SlowDAF$ and 4.47\% overshoot. Thus the latter meets an illustrative 5\% static-prediction tolerance, while 0.50 s does not. To avoid inferring a trend from only six points, an additional \SweepCount-case FDM sweep uses $t_r=0.025$--$1.00$ s in increments of 0.00625 s, each ending at $t_r+1$ s. All times align with the production time grid. Figure~\ref{fig:dense} shows the six original cases overlaid on the dense curve.
+
+\begin{figure}[H]
+\centering\includegraphics[width=0.84\textwidth]{figures/dense_daf.pdf}
+\caption{Dense numerical DAF curve for 157 ramp durations. The 5\% threshold is an illustrative static-analysis tolerance, not a structural design limit.}
+\label{fig:dense}
+\end{figure}
+The sampled curve decreases throughout the investigated interval, with a steep drop around ramp durations comparable to the first natural period and much smaller changes at longer durations. The first sampled crossing of DAF $=1.05$ lies near $t_r=0.89$ s (about $6.4T_1$). Because the adjacent sampled values differ only slightly from the threshold and the resolution study shows finite numerical error, this is an approximate transition, not a precisely identified critical duration or a proof of monotonicity between samples.
+
+Successive prominent tip peaks during the fastest ramp's hold give an estimated frequency of \FastFreq\ Hz, close to the analytical \FirstFreq\ Hz. Peak times alone are less robust than peak magnitudes because multiple almost-equal peaks can occur in the undamped window. Acceleration changes modal excitation, not the beam's natural frequencies. Sustained oscillation is a consequence of the undamped assumption.
+
+\subsection{Conclusion and limitations}
+Loading rate strongly affects dynamic bending even at identical final lift. Maximum tip displacements range from 34.49 to 65.44 mm; the largest is 1.22\% of the half-span. The exact benchmarks and second-order convergence support the solver. Constant lift coefficient, uniform loading and stiffness, idealized construction, omitted chordwise dynamics, and absence of damping limit the model. The study identifies when static bending is a reasonable approximation for this transient problem, not actual aircraft airworthiness.
+
+\newpage
+\section{Contributions}
+\noindent Complete with actual contributions and estimated percentages totaling 100\%. Each member must contribute meaningfully to rubric categories I--IV.
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.75}
+\begin{tabularx}{\textwidth}{@{}p{0.32\textwidth}Xr@{}}
+\toprule
+Name & Technical contribution / rubric category & Percent\\
+\midrule
+\rule{1.85in}{0.4pt} & \hrulefill & \rule{0.45in}{0.4pt}\%\\
+\rule{1.85in}{0.4pt} & \hrulefill & \rule{0.45in}{0.4pt}\%\\
+\rule{1.85in}{0.4pt} & \hrulefill & \rule{0.45in}{0.4pt}\%\\
+\rule{1.85in}{0.4pt} & \hrulefill & \rule{0.45in}{0.4pt}\%\\
+\bottomrule
+\end{tabularx}
+\end{table}
+\section{Reproducibility}
+The accompanying source package contains:
+\begin{itemize}
+\item \texttt{wing\_parameters.py}: geometry, material properties, stiffness, mass, velocity and lift.
+\item \texttt{beam\_solver.py}: finite difference matrix and direct trapezoidal marcher.
+\item \texttt{analytical.py}: independent free-vibration and static solutions.
+\item \texttt{studies.py}: convergence, resolution study, all six cases, figures and tables.
+\item \texttt{modal\_study.py}: continuum modal verification and 157-case DAF sweep.
+\end{itemize}
+Install NumPy, SciPy and Matplotlib using \texttt{requirements.txt}, run \texttt{python studies.py} and \texttt{python modal\_study.py}, then compile \texttt{AE370\_Project2.tex} with pdfLaTeX. The figures directory contains the generated plots, table rows, summary macros and case-results CSV. See README for commands.
+
+\noindent Repository/source-code link (insert before submission): \hrulefill
+
+\section*{Acknowledgments}
+Generative AI (ChatGPT) was used to brainstorm the research question, develop and explain the numerical methods, write and execute Python implementations, perform verification and parameter studies, generate figures and tables, and draft and compile the report. The group should review the derivations, results and code and update the contributions to reflect actual work completed.
+
+\begin{thebibliography}{9}\setlength{\itemsep}{0pt}
+\bibitem{lec14} A. Goza, \emph{Lecture 14: Boundary Value Problems and Finite Difference Methods}, AE 370, Fall 2026.
+\bibitem{lec15} A. Goza, \emph{Lecture 15: Error in Finite Difference Methods for BVPs}, AE 370, Fall 2026.
+\bibitem{lec19} A. Goza, \emph{Lecture 19: Finite Elements for Beams}, AE 370, Fall 2026, section Example: a tapered wing spar.
+\bibitem{lec20} A. Goza, \emph{Lecture 20: Finite Differences for Initial Boundary Value Problems}, AE 370, Fall 2026, section The method of lines.
+\bibitem{lec21} A. Goza, \emph{Lecture 21: Time Stepping the Heat Equation}, AE 370, Fall 2026, sections Convergence in space and time and Bonus: the trapezoid method.
+\end{thebibliography}
+\end{document}
