@@ -25,9 +25,11 @@
 \renewcommand{\headrulewidth}{0.35pt}
 \newcommand{\vect}[1]{\boldsymbol{#1}}
 \newcommand{\norm}[1]{\left\lVert #1\right\rVert}
-\input{figures/summary.tex}
-\input{figures/modal_summary.tex}
-\makeatletter\newcommand{\tabinput}[1]{\@@input #1 }\makeatother
+\IfFileExists{figures/summary.tex}{\def\assetdir{figures/}}{\def\assetdir{}}
+\graphicspath{{figures/}{./}}
+\input{\assetdir summary.tex}
+\input{\assetdir modal_summary.tex}
+\makeatletter\newcommand{\tabinput}[1]{\@@input \assetdir #1 }\makeatother
 \begin{document}
 \hypersetup{pageanchor=false}
 \begin{titlepage}
@@ -45,12 +47,11 @@
 {\large Fall 2026\par}
 \vfill
 {\large\bfseries Group Members\par}\vspace{0.15in}
-\rule{3.9in}{0.4pt}\\[14pt]
-\rule{3.9in}{0.4pt}\\[14pt]
-\rule{3.9in}{0.4pt}\\[14pt]
-\rule{3.9in}{0.4pt}\\[20pt]
-Submission date: \rule{2in}{0.4pt}
-\vfill
+Jonah Keating\\
+Dane Bell\\
+Aroni Das\\
+Ayaan Ahmad\\
+Submission date: December 13th, 2026
 \end{titlepage}
 \pagenumbering{arabic}
 \hypersetup{pageanchor=true}
@@ -98,7 +99,7 @@ DAF & Dynamic amplification factor & --\\
 \subsection{Motivation and research question}
 A wing bends under aerodynamic lift, but a static calculation neglects the acceleration of the structure. Rapid changes in airflow can produce transient bending and oscillations not captured by static equilibrium. This study models a Piper J-3 Cub-inspired half-wing as a uniform cantilever beam carrying aerodynamic lift. The section consists of an aluminum airfoil skin and spar; torsional and pitching loads are excluded so that the transient vertical bending response can be isolated.
 
-The research question is: \emph{How does the duration of a prescribed freestream velocity ramp affect the maximum dynamic tip deflection of the wing, relative to the static Euler--Bernoulli prediction at the same final speed?} Six representative ramps and a finer sweep of ramp durations reach 39.1 m/s, followed by one second of constant-speed loading. The parameter varied is the ramp duration and thus acceleration, not the final lift.
+The research question is: \emph{How does the duration of a prescribed freestream velocity ramp affect maximum wingtip deflection relative to the static Euler--Bernoulli prediction, and how many first-mode periods must the ramp span to limit overshoot to 5\%?} Six representative ramps and a finer sweep reach the same final speed of 39.1 m/s, followed by a one-second hold. Varying ramp duration changes acceleration while keeping final lift fixed.
 
 \subsection{Physical assumptions and wing parameters}
 The wing is an idealized, unstrutted cantilever with a uniform cross section. The aluminum skin and spar are perfectly bonded, linear elastic, and isotropic. Plane sections remain plane; rotations and deflections are small; transverse shear deformation, torsion, gravity, damping, and aerodynamic feedback are neglected. Only incremental lift-induced vertical response is modeled. The scalar rigidity approximates unsymmetric bending without dynamic coupling to chordwise displacement. Lift is uniform along the span with constant lift coefficient and air density. The prescribed $C_l=1.6$ represents a fixed loading condition; no airfoil polar is computed. Rapid velocity ramps are prescribed mathematical load cases, not realistic whole-aircraft maneuvers.
@@ -177,7 +178,7 @@ The uniformly distributed lift is the lift expression divided by the half-span:
 \end{equation}
 Velocity increases linearly and lift quadratically until $t_r$, after which $q=q_f=2397.47$ N/m (total lift $12.879$ kN). The acceleration is $a=V_f/t_r$ for $t_r\in\{0.025,0.05,0.15,0.25,0.50,1.00\}$ s. Each run ends at $t_r+1$ s.
 
-Spatial boundary conditions and temporal initial conditions are both necessary in Eq.~\eqref{eq:pde}. A set of instantaneous static BVPs would omit inertia and cannot predict vibration or overshoot. Although this ideal linear beam admits modal-series representations, its forced transient displacement field and peak response over multiple loading histories are conveniently evaluated with numerical spatial discretization and time marching. Exact static and free-vibration cases and a truncated continuum forced-response expansion serve as independent checks rather than as the production solver.
+Static equilibrium omits inertia and cannot predict overshoot. Although Eq.~\eqref{eq:pde} admits a modal series, the time of peak deflection depends on the relative phases of the modes and varies with ramp duration. The series gives no explicit ramp duration for 5\% overshoot. We therefore solve the IBVP numerically and search each tip history for its maximum. The static solution, free vibration and a separately evaluated modal series provide independent checks.
 
 \newpage
 \section{The Method}
@@ -340,7 +341,7 @@ The observed order on halving the spacing or time step is $p=\log_2(E_{\rm coars
 \toprule
 $N$ & $h$ (m) & Error (m$^{3/2}$) & Order & $f_{1,h}$ (Hz) & Static error (\%)\\
 \midrule
-\tabinput{figures/space_rows.tex}
+\tabinput{space_rows.tex}
 \bottomrule
 \end{tabular}
 \end{table}
@@ -351,12 +352,12 @@ $N$ & $h$ (m) & Error (m$^{3/2}$) & Order & $f_{1,h}$ (Hz) & Static error (\%)\\
 \toprule
 $k$ (s) & Error (m$^{3/2}$) & Order\\
 \midrule
-\tabinput{figures/time_rows.tex}
+\tabinput{time_rows.tex}
 \bottomrule
 \end{tabular}
 \end{table}
 \begin{figure}[H]
-\centering\includegraphics[width=0.83\textwidth]{figures/convergence.pdf}
+\centering\includegraphics[width=0.83\textwidth]{convergence.pdf}
 \caption{Independent spatial and temporal refinement; dashed slope-two guides are not fitted to the data.}
 \end{figure}
 The finest-pair spatial and temporal orders are 2.008 and 2.000, respectively. The discrete eigenfrequency also approaches the analytical frequency. The continuum benchmark independently verifies the governing dynamics.
@@ -406,12 +407,12 @@ The peak error is the relative difference of the maximum sampled tip displacemen
 \toprule
 $t_r$ (s) & $E_{\rm tip}$ & $E_{\rm field}$ & Peak error & 32 vs.\ 64 modes\\
 \midrule
-\tabinput{figures/modal_rows.tex}
+\tabinput{modal_rows.tex}
 \bottomrule
 \end{tabular}
 \end{table}
 \begin{figure}[H]
-\centering\includegraphics[width=0.96\textwidth]{figures/modal_verification.pdf}
+\centering\includegraphics[width=0.96\textwidth]{modal_verification.pdf}
 \caption{Fastest ramp: finite-difference and 64-mode tip histories (left), with signed displacement error (right). The fastest ramp is the most demanding case.}
 \end{figure}
 Across six cases, the largest time-history tip error is \ModalTipError\% of static deflection, field RMS error is at most \ModalFieldError\%, and peak error is at most \ModalPeakError\%. The change from 32 to 64 modes is only $1.52\times10^{-7}$\% of static tip deflection; this empirical truncation check is negligible relative to the numerical errors. Agreement of complete time histories and peaks supports correct space/time discretization under the actual forcing, including the kink. The growing signed error is consistent with small phase differences accumulating across undamped oscillations; it does not imply unstable amplitude growth.
@@ -425,7 +426,7 @@ All six cases were run on three jointly refined grids. The metric is the maximum
 \toprule
 $N$ coarse & $k$ coarse (s) & $N$ fine & $k$ fine (s) & Max. change (\%)\\
 \midrule
-\tabinput{figures/mesh_rows.tex}
+\tabinput{mesh_rows.tex}
 \bottomrule
 \end{tabular}
 \end{table}
@@ -436,13 +437,13 @@ We choose $N=100$ ($h=0.053721$ m) and $k=0.00025$ s. Refinement to $N=200$, $k=
 \subsection{Baseline transient bending}
 The baseline ramp has $t_r=0.25$ s. Figure~\ref{fig:baseline} shows that a linear speed ramp produces quadratic lift and a time-dependent wingtip response. The dynamic solution does not simply follow the instantaneous static load-deflection curve; once speed is constant, it oscillates about $w_s$.
 \begin{figure}[H]
-\centering\includegraphics[width=\textwidth]{figures/baseline.pdf}
+\centering\includegraphics[width=\textwidth]{baseline.pdf}
 \caption{Baseline prescribed loading and tip displacement. The dotted line marks the end of the ramp.}
 \label{fig:baseline}
 \end{figure}
 The baseline maximum displacement is \BasePeak\ mm (DAF $=\BaseDAF$), about 20\% greater than the final static prediction. Figure~\ref{fig:shapes} shows spatial bending profiles; the root remains fixed while the free tip has the largest visible displacement.
 \begin{figure}[H]
-\centering\includegraphics[width=0.9\textwidth]{figures/shapes.pdf}
+\centering\includegraphics[width=0.9\textwidth]{shapes.pdf}
 \caption{Spanwise bending at selected ramp times and sampled peak. Dashed: final static profile.}
 \label{fig:shapes}
 \end{figure}
@@ -462,31 +463,33 @@ The post-ramp half-range is half the peak-to-peak tip displacement over the one-
 \toprule
 $t_r$ (s) & $a$ (m/s$^2$) & Peak (mm) & $t_{\rm peak}$ (s) & DAF & Overshoot (\%) & Half-range (mm)\\
 \midrule
-\tabinput{figures/case_rows.tex}
+\tabinput{case_rows.tex}
 \bottomrule
 \end{tabular}
 \end{table}
 \begin{figure}[H]
-\centering\includegraphics[width=0.94\textwidth]{figures/comparison.pdf}
+\centering\includegraphics[width=0.94\textwidth]{comparison.pdf}
 \caption{Tip histories for all ramps (left) and DAF versus ramp duration normalized by the analytical first-mode period (right).}
 \end{figure}
 The shortest ramp, 0.025 s ($t_r/T_1\approx0.18$), produces \FastPeak\ mm and DAF $=\FastDAF$, nearly twice the static displacement. Slower loading gives the wing more time to follow the changing equilibrium; amplification and residual oscillation decrease across the six sampled cases. The 0.50 s ramp gives 9.27\% overshoot, whereas the 1.00 s ramp ($t_r/T_1\approx7.13$) has DAF $=\SlowDAF$ and 4.47\% overshoot. Thus the latter meets an illustrative 5\% static-prediction tolerance, while 0.50 s does not. To avoid inferring a trend from only six points, an additional \SweepCount-case FDM sweep uses $t_r=0.025$--$1.00$ s in increments of 0.00625 s, each ending at $t_r+1$ s. All times align with the production time grid. Figure~\ref{fig:dense} shows the six original cases overlaid on the dense curve.
 
 \begin{figure}[H]
-\centering\includegraphics[width=0.84\textwidth]{figures/dense_daf.pdf}
+\centering\includegraphics[width=0.84\textwidth]{dense_daf.pdf}
 \caption{Dense numerical DAF curve for 157 ramp durations. The 5\% threshold is an illustrative static-analysis tolerance, not a structural design limit.}
 \label{fig:dense}
 \end{figure}
-The sampled curve decreases throughout the investigated interval, with a steep drop around ramp durations comparable to the first natural period and much smaller changes at longer durations. The first sampled crossing of DAF $=1.05$ lies near $t_r=0.89$ s (about $6.4T_1$). Because the adjacent sampled values differ only slightly from the threshold and the resolution study shows finite numerical error, this is an approximate transition, not a precisely identified critical duration or a proof of monotonicity between samples.
+The fastest ramp lasts only 0.18 first-mode periods, so the lift approaches a step load. The wingtip still has upward velocity as it passes the static equilibrium position and continues to rise until its velocity reaches zero. An undamped single-degree-of-freedom oscillator under a step load reaches twice its static displacement. The observed DAF of 1.982 is close to this value, consistent with a response dominated by the first bending mode.
+
+The sampled DAF decreases most rapidly for ramps comparable to the first natural period. At ramp durations of 0.88750 and 0.89375 s, the computed DAFs are 1.05009 and 1.04996, respectively. Both lie within 0.01\% of the threshold, a difference comparable to the 0.0105\% peak change under refinement in Table 6. We therefore report the transition at approximately 0.89 s, or 6.4 first-mode periods. The sweep does not establish monotonicity between samples.
 
 Successive prominent tip peaks during the fastest ramp's hold give an estimated frequency of \FastFreq\ Hz, close to the analytical \FirstFreq\ Hz. Peak times alone are less robust than peak magnitudes because multiple almost-equal peaks can occur in the undamped window. Acceleration changes modal excitation, not the beam's natural frequencies. Sustained oscillation is a consequence of the undamped assumption.
 
 \subsection{Conclusion and limitations}
-Loading rate strongly affects dynamic bending even at identical final lift. Maximum tip displacements range from 34.49 to 65.44 mm; the largest is 1.22\% of the half-span. The exact benchmarks and second-order convergence support the solver. Constant lift coefficient, uniform loading and stiffness, idealized construction, omitted chordwise dynamics, and absence of damping limit the model. The study identifies when static bending is a reasonable approximation for this transient problem, not actual aircraft airworthiness.
+Loading rate strongly affects dynamic bending even at identical final lift. Maximum tip displacements range from 34.49 to 65.44 mm; the largest is 1.22\% of the half-span. The exact benchmarks and second-order convergence support the solver. The 6 mm aluminum skin accounts for about 95\% of the modeled half-wing mass of 300.5 kg. Skin thickness affects both bending rigidity and mass per unit length, so the first natural period and the 0.89 s transition are specific to this idealized section. Constant lift coefficient, uniform loading and stiffness, idealized construction, omitted chordwise dynamics, and absence of damping limit the model. The study identifies when static bending is a reasonable approximation for this transient problem, not actual aircraft airworthiness.
 
 \newpage
 \section{Contributions}
-\noindent Complete with actual contributions and estimated percentages totaling 100\%. Each member must contribute meaningfully to rubric categories I--IV.
+
 \begin{table}[H]
 \centering
 \renewcommand{\arraystretch}{1.75}
@@ -494,10 +497,10 @@ Loading rate strongly affects dynamic bending even at identical final lift. Maxi
 \toprule
 Name & Technical contribution / rubric category & Percent\\
 \midrule
-\rule{1.85in}{0.4pt} & \hrulefill & \rule{0.45in}{0.4pt}\%\\
-\rule{1.85in}{0.4pt} & \hrulefill & \rule{0.45in}{0.4pt}\%\\
-\rule{1.85in}{0.4pt} & \hrulefill & \rule{0.45in}{0.4pt}\%\\
-\rule{1.85in}{0.4pt} & \hrulefill & \rule{0.45in}{0.4pt}\%\\
+Jonah Keating & Developed the technical premise, selected parameter ranges, and coordinated the use of AI tools. & 25\%\\
+Dane Bell & Selected the numerical method, justified its use, analyzed error and stability, and summarized the algorithm. & 25\%\\
+Aroni Das & Developed the code, evaluated simulation parameters, and organized the GitHub repository. & 25\%\\
+Ayaan Ahmad & Worked on the figures, tables, and interpretation of results and formatted the LaTeX report. & 25\%\\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -512,10 +515,10 @@ The accompanying source package contains:
 \end{itemize}
 Install NumPy, SciPy and Matplotlib using \texttt{requirements.txt}, run \texttt{python studies.py} and \texttt{python modal\_study.py}, then compile \texttt{AE370\_Project2.tex} with pdfLaTeX. The figures directory contains the generated plots, table rows, summary macros and case-results CSV. See README for commands.
 
-\noindent Repository/source-code link (insert before submission): \hrulefill
+\noindent Repository/source-code link \href{https://github.com/jonahpk2/AE370-Project-2}{\textcolor{black}{https://github.com/jonahpk2/AE370-Project-2}} \hrulefill
 
 \section*{Acknowledgments}
-Generative AI (ChatGPT) was used to brainstorm the research question, develop and explain the numerical methods, write and execute Python implementations, perform verification and parameter studies, generate figures and tables, and draft and compile the report. The group should review the derivations, results and code and update the contributions to reflect actual work completed.
+We used ChatGPT to explore the research question and numerical methods, assist with Python implementation and verification, run the parameter studies, and prepare the LaTeX report. We used Claude to review the work and suggest improvements.
 
 \begin{thebibliography}{9}\setlength{\itemsep}{0pt}
 \bibitem{lec14} A. Goza, \emph{Lecture 14: Boundary Value Problems and Finite Difference Methods}, AE 370, Fall 2026.

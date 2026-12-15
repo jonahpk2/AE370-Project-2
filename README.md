@@ -1,22 +1,30 @@
-# AE 370 Project 2 — Transient Euler–Bernoulli wing bending
+# AE 370 Project 2 — Transient Euler–Bernoulli Bending of a Piper J-3 Cub Wing
 
-From this folder, run:
+The report examines how ramp duration affects the maximum tip deflection of an idealized cantilever wing at a fixed final lift. For the modeled section, the sweep places the 5% overshoot transition near 0.89 s, about 6.4 first-mode periods.
 
-    python -m pip install -r requirements.txt
-    python studies.py
-    python modal_study.py
-    pdflatex AE370_Project2.tex
-    pdflatex AE370_Project2.tex
+## Compile the report
 
-The study script recreates all PDF plots, the table fragments and summary macros used by the LaTeX report, and the case_results.csv file in figures/. It uses direct finite differences and a directly implemented implicit trapezoidal update; no external ODE integrator is used.
+The report source includes the six vector plots, table rows and numerical summaries in `figures/`. To compile in Overleaf, use `AE370_Project2.tex` as the main document and pdfLaTeX as the compiler. With a local TeX installation, run the following commands from the folder containing the main file.
 
-- wing_parameters.py: SI units, prescribed skin/spar section properties and constant-lift model.
-- beam_solver.py: spatial discretization, sparse direct solve and time marching.
-- analytical.py: continuum mode and static benchmark solutions.
-- studies.py: space/time convergence, static check, grid/time sensitivity, six load cases, graphics and tables.
+```sh
+pdflatex AE370_Project2.tex
+pdflatex AE370_Project2.tex
+```
 
-- modal_study.py: independent forced-response modal reference (32/64 modes), error metrics, and dense 157-case DAF sweep.
+## Reproduce the numerical studies
 
-The report intentionally leaves title-page names, submission date, contribution table and repository URL blank. Fill them in before submission; edit the number of member lines to match your group. If using Overleaf, upload the entire ZIP contents including the figures/ directory. The figures and table fragments are included so compilation does not require rerunning Python.
+Use the [full project repository](https://github.com/jonahpk2/AE370-Project-2) for the Python scripts and requirements. The report-only archive includes the inputs needed to compile the paper separately. From the repository root, run the commands below, then compile the report again.
 
-The model is idealized and undamped; it is not an aircraft certification analysis.
+```sh
+python -m pip install -r requirements.txt
+python studies.py
+python modal_study.py
+```
+
+- `wing_parameters.py` defines the section properties and aerodynamic loading in SI units.
+- `beam_solver.py` builds the finite-difference operator and advances the solution using the implicit trapezoidal rule.
+- `analytical.py` supplies the static and free-vibration benchmarks.
+- `studies.py` runs the convergence tests, mesh sensitivity study and six representative load cases.
+- `modal_study.py` computes the independent forced-response benchmark and the 157-case ramp sweep.
+
+The two samples bracketing 5% overshoot can be checked in `figures/dense_daf.csv` at 0.88750 and 0.89375 s. The 5% criterion measures how closely a static calculation predicts the dynamic peak for this idealized model.
